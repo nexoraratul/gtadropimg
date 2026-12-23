@@ -1,6 +1,6 @@
 import type { PreparedImage } from '../types';
 
-export const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 export const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 export const MAX_SOURCE_BYTES = 15 * 1024 * 1024; // 15 MB pre-conversion limit
 export const MAX_IMAGE_WIDTH = 1280;
@@ -15,7 +15,7 @@ export function validateSourceImage(file: File): string | null {
   const mime = file.type.toLowerCase();
   const ext = getExtension(file.name);
 
-  if (!ALLOWED_MIME_TYPES.has(mime) || !ALLOWED_EXTENSIONS.has(ext)) {
+  if (!ALLOWED_EXTENSIONS.has(ext) || (mime !== '' && !ALLOWED_MIME_TYPES.has(mime))) {
     return 'Unsupported file format. Please choose a JPG, PNG, or WebP image.';
   }
 

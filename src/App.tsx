@@ -640,6 +640,7 @@ export default function App() {
               {/* Cover Image Upload & Permanent Embed Links */}
               <section className="p-6">
                 <ImageUploader
+                  key={draft.id ?? 'new-post'}
                   imageUrl={draft.imageUrl}
                   postTitle={draft.title}
                   authToken={authToken}
