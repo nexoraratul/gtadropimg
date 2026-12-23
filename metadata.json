@@ -1,0 +1,6 @@
+{
+  "name": "Post Admin",
+  "description": "Admin panel with authenticated Vercel Blob image uploads, automatic WebP conversion, and 1280px resizing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
