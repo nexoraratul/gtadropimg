@@ -1,22 +1,22 @@
-# GitHub Pages Deployment Guide
+# GitHub Pages Deployment Guide (`nexoraratul/gtadropimg`)
 
-GitHub Pages hosts **static HTML, CSS, and JavaScript files only** — it cannot run PHP, Node.js servers, or keep secret upload tokens hidden from visitors.
+Live site: `https://nexoraratul.github.io/gtadropimg/`
 
-## 1. Enable GitHub Pages via Actions
-1. Push this repository to GitHub (branch `main`).
-2. Open **Settings → Pages**.
-3. Under **Build and deployment → Source**, choose **GitHub Actions**.
-4. The workflow in `.github/workflows/deploy.yml` builds `dist/` (with relative `./` asset paths) and publishes automatically on every push to `main`.
+GitHub Pages serves **static files only** — there is no Node.js server, no Vercel Blob, and no `/api/upload` endpoint on GitHub Pages.
 
-## 2. How image optimization & URLs work on GitHub Pages
-- **Static mode (default, no backend needed):**
-  - Pick or drop any **JPG, PNG, or WebP** image in the Post Admin editor.
-  - The browser automatically resizes it to **max 1280px wide** and converts it to **WebP** (`0.85` quality).
-  - Click **Download WebP**, save it into `public/images/` (or upload it to your image host), push, and paste its public URL (e.g. `https://<username>.github.io/<repo>/images/my-cover.webp`) into **Post Image URL** — then click **Copy URL** anytime.
-- **Optional external upload backend (for real server-verified auth & auto-upload):**
-  - Deploy a separate HTTPS backend exposing `GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/change-password` (accepting `{ currentPassword, newPassword }` and returning `{ ok: true, token? }`, using HTTP `401` with `{ code: "INVALID_CURRENT_PASSWORD" }` if the current password is wrong), `POST /api/auth/logout`, and `POST /api/upload` (returning `{ url }`).
-  - Set `VITE_API_BASE_URL` as a GitHub Repository **Variable** (never put secret tokens in `VITE_*` variables).
-  - Alternatively, connect **Firebase Authentication + Storage/Firestore**, which works natively from GitHub Pages with real admin login, password changes, and persistent cloud image URLs.
+## Why images previously showed without a link
+Earlier builds ran in static mode without a server backend, so the preview only used a temporary in-memory `blob:` URL (which cannot be embedded on other websites).
 
-## Safety note
-Never commit API tokens, passwords, or PHP scripts containing secrets into a public GitHub Pages repository—everything inside `dist/` is visible to every visitor.
+## How embeddable image links now work
+1. Open your admin panel at `https://nexoraratul.github.io/gtadropimg/`.
+2. Choose or drop any **JPG, PNG, or WebP** image.
+3. The browser resizes it to **max 1280px wide**, converts it to **WebP**, gives it a unique filename (e.g. `banner-4f8a21c9.webp`), and **immediately fills the read-only Direct Embed URL box**:
+   ```text
+   https://nexoraratul.github.io/gtadropimg/images/banner-4f8a21c9.webp
+   ```
+   It also generates ready-to-copy **HTML `<img>`** and **Markdown** embed codes.
+4. Click **1. Download WebP**, then click **2. Upload to GitHub (`public/images/`)** to commit the file into `public/images/` on `main`.
+5. Wait ~1 minute for `.github/workflows/deploy.yml` to publish — now `https://nexoraratul.github.io/gtadropimg/images/banner-4f8a21c9.webp` works permanently and can be embedded directly on your site or any other website.
+
+## Optional: connect a real server backend later
+If you later deploy a separate HTTPS upload API (e.g. with Vercel Blob), set `VITE_API_BASE_URL` as a GitHub Repository **Variable**. Never put `BLOB_READ_WRITE_TOKEN` or any secret token in `VITE_*` variables or frontend code.

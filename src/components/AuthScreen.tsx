@@ -58,15 +58,21 @@ export function AuthScreen({ setupRequired, onAuthenticated }: AuthScreenProps) 
       };
 
       if (!response.ok || !payload.token) {
-        setError(payload.error ?? 'Authentication failed. Please try again.');
+        setError(payload.error ?? `Authentication failed (HTTP ${response.status}).`);
         return;
       }
 
       setPassword('');
       setConfirmPassword('');
       onAuthenticated(payload.token);
-    } catch {
-      setError('Could not verify password. Please try again.');
+    } catch (err) {
+      if (err instanceof TypeError && /fetch/i.test(err.message)) {
+        setError(
+          'Could not reach the configured authentication server. If deploying on GitHub Pages, leave VITE_API_BASE_URL empty to use the built-in browser lock.'
+        );
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not verify password.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -161,7 +167,7 @@ export function AuthScreen({ setupRequired, onAuthenticated }: AuthScreenProps) 
         <p className="mt-6 text-xs text-slate-500 leading-relaxed">
           {HAS_REMOTE_API
             ? 'Credentials and upload tokens are verified exclusively on the server.'
-            : 'In static GitHub Pages mode, this password lock is stored as a PBKDF2 hash in this browser only.'}
+            : 'In GitHub Pages static mode, this lock is stored as a salted PBKDF2 hash in this browser only.'}
         </p>
       </div>
     </div>

@@ -13,7 +13,7 @@ export interface AuthStatusResponse {
   authenticated: boolean;
   setupRequired: boolean;
   envPasswordConfigured: boolean;
-  storageConfigured: boolean;
+  blobConfigured: boolean;
   adminEmail: string | null;
 }
 

@@ -110,10 +110,7 @@ export function ChangePasswordModal({
           Authorization: `Bearer ${authToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          currentPassword,
-          newPassword,
-        }),
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -130,7 +127,7 @@ export function ChangePasswordModal({
       }
 
       if (!response.ok) {
-        setError(payload.error ?? 'Could not change admin password. Please try again.');
+        setError(payload.error ?? `Could not update password (HTTP ${response.status}).`);
         return;
       }
 

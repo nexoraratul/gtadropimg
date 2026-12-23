@@ -14,32 +14,26 @@ import {
 import { AuthScreen } from './components/AuthScreen';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { ImageUploader } from './components/ImageUploader';
-import { buildApiUrl, HAS_REMOTE_API } from './lib/config';
+import {
+  buildApiUrl,
+  HAS_REMOTE_API,
+  isValidPublicHttpUrl,
+} from './lib/config';
 import { hasLocalPassword } from './lib/localAuth';
 import type { AuthStatusResponse, PostRecord } from './types';
 
-const LOCAL_POSTS_KEY = 'post_admin_static_posts_v1';
+const LOCAL_POSTS_KEY = 'gtadropimg_posts_v1';
 
 const DEFAULT_POSTS: PostRecord[] = [
   {
     id: 'post-1',
-    title: 'Optimizing Cover Images for GitHub Pages',
-    slug: 'optimizing-cover-images-github-pages',
+    title: 'Welcome to gtadropimg Image Manager',
+    slug: 'welcome-to-gtadropimg-image-manager',
     status: 'Published',
-    excerpt: 'Convert JPG, PNG, and WebP photos to max 1280px WebP in the browser before publishing.',
+    excerpt: 'Convert JPG, PNG, or WebP images to max 1280px WebP and copy permanent GitHub Pages embed links.',
     imageUrl: '',
-    body: 'GitHub Pages serves static files directly from your repository. Drop any JPG, PNG, or WebP cover image above to resize it to 1280px wide, convert it to WebP, download it into public/images/, and keep its public URL ready to copy.',
-    updatedAt: '2026-12-20T14:30:00.000Z',
-  },
-  {
-    id: 'post-2',
-    title: 'Design Notes: Editorial Grid Spacing',
-    slug: 'design-notes-editorial-grid-spacing',
-    status: 'Draft',
-    excerpt: 'Practical rules for keeping headlines legible and media frames aligned across desktop and mobile.',
-    imageUrl: '',
-    body: 'Maintain generous margins around feature images and avoid scaling photographs wider than their natural resolution. When converting assets to WebP, a quality factor around 0.85 balances crispness with compact payloads.',
-    updatedAt: '2026-12-22T09:15:00.000Z',
+    body: 'Choose or drop an image above to resize it to max 1280px wide, convert it to WebP, and instantly get its permanent https://nexoraratul.github.io/gtadropimg/images/... link plus ready-to-paste HTML and Markdown embed codes. Download the .webp and upload it to public/images/ in your repository so any website can embed it directly.',
+    updatedAt: '2026-12-23T10:00:00.000Z',
   },
 ];
 
@@ -48,7 +42,12 @@ function readLocalPosts(): PostRecord[] {
     const raw = window.localStorage.getItem(LOCAL_POSTS_KEY);
     if (!raw) return DEFAULT_POSTS;
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as PostRecord[]) : DEFAULT_POSTS;
+    if (!Array.isArray(parsed)) return DEFAULT_POSTS;
+    // Never carry over temporary blob: or data: URLs from older sessions
+    return (parsed as PostRecord[]).map((item) => ({
+      ...item,
+      imageUrl: isValidPublicHttpUrl(item.imageUrl ?? '') ? item.imageUrl : '',
+    }));
   } catch {
     return DEFAULT_POSTS;
   }
@@ -58,7 +57,7 @@ function writeLocalPosts(items: PostRecord[]): void {
   try {
     window.localStorage.setItem(LOCAL_POSTS_KEY, JSON.stringify(items));
   } catch {
-    // Ignore storage quota errors gracefully
+    // Ignore storage quota errors
   }
 }
 
@@ -79,20 +78,6 @@ function slugifyTitle(value: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 72);
-}
-
-function isValidImageUrlOrEmpty(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return true;
-  if (trimmed.startsWith('./') || trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
 }
 
 interface EditorDraft {
@@ -182,6 +167,7 @@ export default function App() {
     setAuthToken(null);
     setPosts([]);
     setDraft(emptyDraft());
+    setPasswordModalOpen(false);
     setFeedback(null);
     void checkRemoteAuthStatus();
   }, [checkRemoteAuthStatus]);
@@ -207,8 +193,11 @@ export default function App() {
           setDraft(emptyDraft());
           setSlugTouched(false);
         }
-      } catch {
-        setFeedback({ kind: 'error', message: 'Failed to load posts from the server.' });
+      } catch (err) {
+        setFeedback({
+          kind: 'error',
+          message: err instanceof Error ? err.message : 'Failed to load posts from server.',
+        });
       } finally {
         setLoadingPosts(false);
       }
@@ -262,10 +251,11 @@ export default function App() {
       return;
     }
 
-    if (!isValidImageUrlOrEmpty(draft.imageUrl)) {
+    const trimmedUrl = draft.imageUrl.trim();
+    if (trimmedUrl && !isValidPublicHttpUrl(trimmedUrl)) {
       setFeedback({
         kind: 'error',
-        message: 'Image URL must be an http://, https://, or relative ./ path.',
+        message: 'Image URL must be a public http:// or https:// link (blob: and base64 URLs are blocked).',
       });
       return;
     }
@@ -277,7 +267,7 @@ export default function App() {
         slug: draft.slug.trim() || slugifyTitle(draft.title),
         status: draft.status,
         excerpt: draft.excerpt.trim(),
-        imageUrl: draft.imageUrl.trim(),
+        imageUrl: trimmedUrl,
         body: draft.body,
         updatedAt: new Date().toISOString(),
       };
@@ -289,7 +279,7 @@ export default function App() {
       writeLocalPosts(next);
       setDraft(postToDraft(normalized));
       setSlugTouched(true);
-      setFeedback({ kind: 'success', message: 'Post saved to browser storage.' });
+      setFeedback({ kind: 'success', message: 'Post saved with public image URL.' });
       return;
     }
 
@@ -309,7 +299,7 @@ export default function App() {
           slug: draft.slug.trim() || slugifyTitle(draft.title),
           status: draft.status,
           excerpt: draft.excerpt.trim(),
-          imageUrl: draft.imageUrl.trim(),
+          imageUrl: trimmedUrl,
           body: draft.body,
         }),
       });
@@ -325,7 +315,7 @@ export default function App() {
       };
 
       if (!response.ok || !payload.post) {
-        setFeedback({ kind: 'error', message: payload.error ?? 'Could not save post.' });
+        setFeedback({ kind: 'error', message: payload.error ?? `Could not save post (HTTP ${response.status}).` });
         return;
       }
 
@@ -338,8 +328,11 @@ export default function App() {
       setDraft(postToDraft(saved));
       setSlugTouched(true);
       setFeedback({ kind: 'success', message: 'Post saved.' });
-    } catch {
-      setFeedback({ kind: 'error', message: 'Network error while saving post.' });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Network error while saving post.',
+      });
     } finally {
       setSaving(false);
     }
@@ -379,7 +372,7 @@ export default function App() {
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
-        setFeedback({ kind: 'error', message: payload.error ?? 'Could not delete post.' });
+        setFeedback({ kind: 'error', message: payload.error ?? `Could not delete post (HTTP ${response.status}).` });
         return;
       }
 
@@ -393,8 +386,11 @@ export default function App() {
         setSlugTouched(false);
       }
       setFeedback({ kind: 'success', message: 'Post deleted.' });
-    } catch {
-      setFeedback({ kind: 'error', message: 'Network error while deleting post.' });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        message: err instanceof Error ? err.message : 'Network error while deleting post.',
+      });
     } finally {
       setDeleting(false);
     }
@@ -502,7 +498,7 @@ export default function App() {
             </button>
           ) : (
             <p className="px-2 py-1 text-xs text-slate-500 text-center">
-              Static mode · Drafts saved in browser
+              GitHub Pages · gtadropimg
             </p>
           )}
         </div>
@@ -641,10 +637,11 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Cover Image Optimizer / Uploader */}
+              {/* Cover Image Upload & Permanent Embed Links */}
               <section className="p-6">
                 <ImageUploader
                   imageUrl={draft.imageUrl}
+                  postTitle={draft.title}
                   authToken={authToken}
                   onImageUrlChange={(url) => setDraft((prev) => ({ ...prev, imageUrl: url }))}
                   onUnauthorized={handleUnauthorized}
